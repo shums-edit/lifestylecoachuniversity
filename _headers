@@ -1,0 +1,7 @@
+# Netlify security headers (ignored by hosts that don't support this file)
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src https: wss:; frame-src https://*.firebaseapp.com https://*.web.app; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'

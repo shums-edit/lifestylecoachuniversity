@@ -1,0 +1,114 @@
+rules_version = '2';
+
+/*
+ * Firestore security rules — Lifestyle University Coach registration app.
+ *
+ * Who can do what
+ *   Public (no login)  : read event settings + token counter; create ONE registration
+ *                        (only while the link is enabled, only with the exact prices/names
+ *                        currently in settings, only with the next token number).
+ *   Admins (listed below): everything else (read/edit/delete registrations, settings, PIN).
+ *   Everyone else      : nothing.
+ *
+ * >>> EDIT THE EMAIL LIST in isAdmin() to match the Auth users you created. <<<
+ */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- admins
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() in [
+          'admin.alphaacademy@gmail.com',
+          'tarekfitcoach786@gmail.com'
+        ];
+    }
+
+    // ---------------------------------------------------------------- helpers
+    function configDoc() { return get(/databases/$(database)/documents/public/config).data; }
+    function counterBefore() { return get(/databases/$(database)/documents/meta/counter).data.value; }
+    function counterAfter() { return getAfter(/databases/$(database)/documents/meta/counter).data.value; }
+
+    // one ticket line must match a category that exists RIGHT NOW with the same name and price
+    // (`cats` is the categories map, read ONCE per request to stay far below the lookup limits)
+    function itemOk(it, cats) {
+      return it is map
+        && it.keys().hasOnly(['id', 'name', 'price', 'qty'])
+        && it.keys().hasAll(['id', 'name', 'price', 'qty'])
+        && it.id is string
+        && it.id in cats
+        && it.name == cats[it.id].name
+        && it.price == cats[it.id].price
+        && it.qty is int && it.qty >= 1 && it.qty <= 100;
+    }
+    function qtyAt(items, i)  { return items.size() > i ? items[i].qty : 0; }
+    function lineAt(items, i) { return items.size() > i ? items[i].qty * items[i].price : 0; }
+
+    function validPublicCreate(id) {
+      let d = request.resource.data;
+      let cfg = configDoc();
+      return cfg.registrationOpen == true
+        && d.keys().hasOnly(['tokenNum', 'name', 'items', 'ticketCount', 'amount', 'status', 'createdAt', 'deleted', 'deletedAt'])
+        && d.keys().hasAll(['tokenNum', 'name', 'items', 'ticketCount', 'amount', 'status', 'createdAt', 'deleted', 'deletedAt'])
+        // token: the document id IS the token, and it must be exactly the next number
+        && d.tokenNum is int
+        && id == string(d.tokenNum)
+        && d.tokenNum == counterBefore() + 1
+        && d.tokenNum == counterAfter()
+        // name
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
+        && !d.name.matches('.*[<>].*')
+        // fixed starting state
+        && d.status == 'Pending'
+        && d.deleted == false
+        && d.deletedAt == null
+        && d.createdAt == request.time
+        // ticket lines (1 to 5), each checked against live prices
+        && d.items is list && d.items.size() >= 1 && d.items.size() <= 5
+        && itemOk(d.items[0], cfg.categories)
+        && (d.items.size() < 2 || itemOk(d.items[1], cfg.categories))
+        && (d.items.size() < 3 || itemOk(d.items[2], cfg.categories))
+        && (d.items.size() < 4 || itemOk(d.items[3], cfg.categories))
+        && (d.items.size() < 5 || itemOk(d.items[4], cfg.categories))
+        // totals must be the honest sums
+        && d.ticketCount is int
+        && d.ticketCount == qtyAt(d.items, 0) + qtyAt(d.items, 1) + qtyAt(d.items, 2) + qtyAt(d.items, 3) + qtyAt(d.items, 4)
+        && d.amount is int
+        && d.amount == lineAt(d.items, 0) + lineAt(d.items, 1) + lineAt(d.items, 2) + lineAt(d.items, 3) + lineAt(d.items, 4);
+    }
+
+    // ---------------------------------------------------------------- collections
+    // Event name, open/closed flag, categories & prices. Public to read, admin to change.
+    match /public/config {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Token counter. The public may only add exactly +1, and only in the same write
+    // that creates the matching registration document.
+    match /meta/counter {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        request.resource.data.keys().hasOnly(['value'])
+        && request.resource.data.value is int
+        && request.resource.data.value == resource.data.value + 1
+        && !exists(/databases/$(database)/documents/registrations/$(string(request.resource.data.value)))
+        && existsAfter(/databases/$(database)/documents/registrations/$(string(request.resource.data.value)))
+      );
+    }
+
+    // Registrations: the public can create (never read, change or delete).
+    match /registrations/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() || validPublicCreate(id);
+      allow update, delete: if isAdmin();
+    }
+
+    // Security PIN hash: admins only.
+    match /admin/{doc} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

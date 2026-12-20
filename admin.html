@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src https: wss:; frame-src https://*.firebaseapp.com https://*.web.app; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b5d3b">
+  <title>Admin</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin-page">
+
+  <!-- ============ LOGIN ============ -->
+  <main id="loginView" class="login-wrap" hidden>
+    <form id="loginForm" class="login-card" novalidate autocomplete="on">
+      <p class="eyebrow">Admin panel</p>
+      <h1 data-event-name>Admin</h1>
+      <label class="field" for="loginEmail"><span>Email</span>
+        <input id="loginEmail" type="email" name="email" autocomplete="username" required maxlength="120"></label>
+      <label class="field" for="loginPassword"><span>Password</span>
+        <span class="pw-wrap">
+          <input id="loginPassword" type="password" name="password" autocomplete="current-password" required maxlength="128">
+          <button type="button" id="pwToggle" class="pw-toggle" aria-label="Show password" aria-pressed="false">Show</button>
+        </span></label>
+      <p id="loginError" class="form-error" role="alert"></p>
+      <button id="loginBtn" type="submit" class="btn primary block">Sign in</button>
+    </form>
+  </main>
+
+  <!-- ============ APP ============ -->
+  <div id="appView" hidden>
+    <header class="topbar">
+      <div>
+        <h1 data-event-name>Admin</h1>
+        <span class="sub">Admin panel</span>
+      </div>
+      <button id="logoutBtn" type="button" class="btn ghost small">Log out</button>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" class="tab active" data-tab="regs" aria-selected="true">Registrations</button>
+      <button type="button" role="tab" class="tab" data-tab="bin" aria-selected="false">Recycle Bin <span id="binBadge" class="badge">0</span></button>
+      <button type="button" role="tab" class="tab" data-tab="settings" aria-selected="false">Settings</button>
+    </nav>
+
+    <main class="content">
+
+      <!-- ===== Registrations ===== -->
+      <section id="tab-regs" class="panel" role="tabpanel">
+        <div class="stats">
+          <div class="stat"><span class="k">Registrations</span><strong id="stCount">0</strong></div>
+          <div class="stat"><span class="k">Tickets purchased <small>(Given only)</small></span><strong id="stTickets">0</strong><ul id="stBreakdown" class="breakdown"></ul></div>
+          <div class="stat"><span class="k">Expected amount</span><strong id="stExpected">₹0</strong></div>
+          <div class="stat"><span class="k">Collected amount</span><strong id="stCollected">₹0</strong></div>
+        </div>
+
+        <div class="filters">
+          <label class="field"><span>Search name</span><input id="fName" type="search" maxlength="80" placeholder="Name"></label>
+          <label class="field"><span>Search token</span><input id="fToken" type="search" inputmode="numeric" maxlength="7" placeholder="e.g. 0012"></label>
+          <label class="field"><span>Status</span>
+            <select id="fStatus">
+              <option value="all">All</option><option value="Given">Given</option><option value="Pending">Pending</option>
+            </select></label>
+          <label class="field"><span>Category</span><select id="fCategory"><option value="">All categories</option></select></label>
+          <div class="field">
+            <span>Tickets</span>
+            <div class="tickets-filter">
+              <input id="fTickets" type="number" min="0" max="100000" step="1" inputmode="numeric" placeholder="Any" aria-label="Number of tickets">
+              <label class="switch" title="Off = at most this many, On = exactly this many">
+                <input id="fExact" type="checkbox" role="switch"><span class="slider"></span>
+                <span id="fExactLabel" class="switch-label">At most</span>
+              </label>
+            </div>
+          </div>
+          <label class="field"><span>Sort by token</span>
+            <select id="fSort"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
+          <div class="field"><span>&nbsp;</span><button id="fReset" type="button" class="btn ghost">Reset filters</button></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="group">
+            <button id="bulkGiven" type="button" class="btn ghost small" disabled>Mark Given</button>
+            <button id="bulkPending" type="button" class="btn ghost small" disabled>Mark Pending</button>
+            <button id="bulkDelete" type="button" class="btn ghost small" disabled>Delete selected</button>
+          </div>
+          <div class="group">
+            <button id="btnExport" type="button" class="btn primary small">Export CSV</button>
+            <button id="btnImport" type="button" class="btn ghost small">Import CSV</button>
+            <input id="importFile" type="file" accept=".csv,text/csv" hidden>
+            <button id="btnClean" type="button" class="btn danger small">Clean All Data</button>
+          </div>
+        </div>
+        <p id="resultLine" class="muted result-line"></p>
+
+        <div class="table-scroll">
+          <table class="data" id="regTable">
+            <thead>
+              <tr>
+                <th class="sel"><input id="selAll" type="checkbox" aria-label="Select all shown"></th>
+                <th>Token</th><th>Name</th><th>Category</th><th class="num">Tickets</th><th class="num">Amount</th>
+                <th>Status</th><th>Time</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="regBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===== Recycle bin ===== -->
+      <section id="tab-bin" class="panel" role="tabpanel" hidden>
+        <p class="muted">Deleted registrations stay here for 15 days, then are removed automatically. Only the people with the security PIN can delete from here permanently.</p>
+        <div class="toolbar">
+          <div class="group">
+            <button id="binRestore" type="button" class="btn ghost small" disabled>Restore selected</button>
+            <button id="binDelete" type="button" class="btn danger small" disabled>Delete selected forever</button>
+          </div>
+          <div class="group">
+            <button id="binEmpty" type="button" class="btn danger small">Empty recycle bin</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data" id="binTable">
+            <thead>
+              <tr>
+                <th class="sel"><input id="binSelAll" type="checkbox" aria-label="Select all in recycle bin"></th>
+                <th>Token</th><th>Name</th><th>Category</th><th class="num">Tickets</th><th class="num">Amount</th>
+                <th>Deleted</th><th>Days left</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="binBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===== Settings ===== -->
+      <section id="tab-settings" class="panel" role="tabpanel" hidden>
+        <div class="setting-card">
+          <h2>Event name</h2>
+          <p class="muted">Shown as the heading of the registration page, on the confirmation screen, the browser tab and in the CSV. Change it here for every future event.</p>
+          <div class="inline-form">
+            <input id="setEventName" type="text" maxlength="80" aria-label="Event name">
+            <button id="saveEventName" type="button" class="btn primary">Save name</button>
+          </div>
+        </div>
+
+        <div class="setting-card">
+          <h2>Registration link</h2>
+          <p id="linkState" class="state-line"></p>
+          <div class="inline-form">
+            <button id="toggleLink" type="button" class="btn primary">Enable</button>
+          </div>
+          <p class="muted">When disabled, people who open the link see: “Registration has been closed. Please contact the admin.”</p>
+          <div class="field">
+            <span>Link to put in your QR code</span>
+            <div class="inline-form"><input id="linkUrl" type="text" readonly aria-label="Registration link"><button id="copyLink" type="button" class="btn ghost">Copy</button></div>
+          </div>
+        </div>
+
+        <div class="setting-card">
+          <h2>Categories &amp; prices</h2>
+          <p class="muted">These appear in the category list on the registration page. Past registrations always keep the name and price they were bought at.</p>
+          <div id="catList" class="cat-list"></div>
+          <div class="inline-form">
+            <button id="addCat" type="button" class="btn ghost" aria-label="Add category">＋ Add category</button>
+            <button id="saveCats" type="button" class="btn primary">Save categories</button>
+          </div>
+          <p id="catError" class="form-error" role="alert"></p>
+        </div>
+
+        <div class="setting-card">
+          <h2>Security PIN</h2>
+          <p class="muted">Asked before any permanent delete and before “Clean All Data”. Stored only as a salted hash.</p>
+          <button id="changePin" type="button" class="btn ghost">Set / change PIN</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toasts" aria-live="polite"></div>
+  <div id="modalRoot"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/sanitize.js"></script>
+  <script src="js/logic.js"></script>
+  <script src="js/csv.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pin.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/admin-regs.js"></script>
+  <script src="js/admin-bin.js"></script>
+  <script src="js/admin-io.js"></script>
+  <script src="js/admin-settings.js"></script>
+</body>
+</html>

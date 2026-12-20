@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src https: wss:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b5d3b">
+  <title>Registration</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/user.css">
+</head>
+<body class="user-page">
+  <main class="wrap">
+    <header class="hero">
+      <p class="eyebrow">Registration</p>
+      <h1 data-event-name>Loading…</h1>
+    </header>
+
+    <section id="view" class="card" aria-live="polite">
+      <p class="muted center">Loading…</p>
+    </section>
+
+    <footer class="foot">
+      © 2026 All rights reserved. Developed by
+      <a href="https://sparkshums.netlify.app" target="_blank" rel="noopener noreferrer">Spark Shums</a>
+    </footer>
+  </main>
+
+  <div id="toasts" aria-live="polite"></div>
+  <div id="modalRoot"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/sanitize.js"></script>
+  <script src="js/logic.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/user.js"></script>
+</body>
+</html>
