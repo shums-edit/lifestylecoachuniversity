@@ -82,12 +82,12 @@
     sorted.forEach(function (r) {
       r.items.forEach(function (i) { if (catNames.indexOf(i.name) === -1) catNames.push(i.name); });
     });
-    var head = ['Event', 'Token', 'Name', 'Categories', 'Ticket Count', 'Amount', 'Status', 'Registered At', 'Deleted', 'Deleted At'];
+    var head = ['Event', 'Token', 'Name', 'Tab Team', 'Categories', 'Ticket Count', 'Amount', 'Status', 'Registered At', 'Deleted', 'Deleted At'];
     catNames.forEach(function (c) { head.push(c + TICKETS_SUFFIX, c + AMOUNT_SUFFIX); });
     var out = [head.map(S.csvSafe)];
     sorted.forEach(function (r) {
       var row = [
-        S.csvSafe(eventName), L.tokenLabel(r.tokenNum), S.csvSafe(r.name),
+        S.csvSafe(eventName), L.tokenLabel(r.tokenNum), S.csvSafe(r.name), S.csvSafe(r.tabTeam),
         S.csvSafe(r.items.map(function (i) { return i.name; }).join(', ')),
         r.ticketCount, r.amount, r.status, fmtStamp(r.createdAt),
         r.deleted ? 'Yes' : 'No', r.deleted ? fmtStamp(r.deletedAt) : ''
@@ -181,7 +181,7 @@
 
       seen[token] = true;
       if (token > res.maxToken) res.maxToken = token;
-      res.rows.push({ tokenNum: token, name: name, items: items, status: status, createdAt: created, deleted: deleted, deletedAt: deletedAt });
+      res.rows.push({ tokenNum: token, name: name, tabTeam: S.cleanName(S.csvUnsafe(get(row, 'tab team'))), items: items, status: status, createdAt: created, deleted: deleted, deletedAt: deletedAt });
     }
     return res;
   }

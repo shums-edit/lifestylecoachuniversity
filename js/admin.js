@@ -100,6 +100,8 @@
       await cfgRef.set({
         eventName: 'Lifestyle University Coach 5.0',
         registrationOpen: false,
+        tabTeamEnabled: true,
+        tabTeamLabel: 'Tab Team Name',
         categories: { c_general: { name: 'General', price: 600, order: 1 } }
       });
     }

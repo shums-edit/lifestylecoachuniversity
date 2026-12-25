@@ -49,8 +49,8 @@ service cloud.firestore {
       let d = request.resource.data;
       let cfg = configDoc();
       return cfg.registrationOpen == true
-        && d.keys().hasOnly(['tokenNum', 'name', 'items', 'ticketCount', 'amount', 'status', 'createdAt', 'deleted', 'deletedAt'])
-        && d.keys().hasAll(['tokenNum', 'name', 'items', 'ticketCount', 'amount', 'status', 'createdAt', 'deleted', 'deletedAt'])
+        && d.keys().hasOnly(['tokenNum', 'name', 'tabTeam', 'items', 'ticketCount', 'amount', 'status', 'createdAt', 'deleted', 'deletedAt'])
+        && d.keys().hasAll(['tokenNum', 'name', 'tabTeam', 'items', 'ticketCount', 'amount', 'status', 'createdAt', 'deleted', 'deletedAt'])
         // token: the document id IS the token, and it must be exactly the next number
         && d.tokenNum is int
         && id == string(d.tokenNum)
@@ -59,6 +59,10 @@ service cloud.firestore {
         // name
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
         && !d.name.matches('.*[<>].*')
+        // tab-team field: required when the admin has it switched on, empty when switched off
+        && d.tabTeam is string && d.tabTeam.size() <= 80
+        && !d.tabTeam.matches('.*[<>].*')
+        && (cfg.get('tabTeamEnabled', true) == true ? d.tabTeam.size() >= 1 : d.tabTeam.size() == 0)
         // fixed starting state
         && d.status == 'Pending'
         && d.deleted == false

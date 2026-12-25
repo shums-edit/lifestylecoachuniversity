@@ -46,6 +46,7 @@ audio/                put reminder-hi.mp3 here (see audio/README.txt)
 ## How it works
 
 - **Event name** (Settings) is stored once and shows on the registration heading, confirmation screen, browser tab and in the CSV.
+- **Tab team field** (Settings → Tab team field): an extra required question right after Name (default label "Tab Team Name"; rename it to "Owner name" or anything). Switch it off and it disappears from the registration page; switch it on and it comes back. It also appears as a column and a filter in the admin table, and in the CSV. Old registrations keep what people typed.
 - **Categories** (Settings → Categories & prices): rename, re-price, ＋ add, delete, then **Save categories**. The registration page updates instantly. Each registration stores the category name and price it was bought at, so later edits or deletions never change old records. Deleting a category that is in use shows how many registrations use it first. At least one category must remain.
 - **Registration link** Enable/Disable: when disabled, people see "Registration has been closed. Please contact the admin." The database also refuses new registrations while it is disabled.
 - **Tokens**: 0001, 0002 … taken inside one database transaction, so two people can never get the same number. If many people submit in the same second, the page automatically retries.

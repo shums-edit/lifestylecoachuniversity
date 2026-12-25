@@ -64,6 +64,7 @@
             <select id="fStatus">
               <option value="all">All</option><option value="Given">Given</option><option value="Pending">Pending</option>
             </select></label>
+          <label class="field"><span id="fTabLabel">Tab Team</span><select id="fTab"><option value="">All</option></select></label>
           <label class="field"><span>Category</span><select id="fCategory"><option value="">All categories</option></select></label>
           <div class="field">
             <span>Tickets</span>
@@ -100,7 +101,7 @@
             <thead>
               <tr>
                 <th class="sel"><input id="selAll" type="checkbox" aria-label="Select all shown"></th>
-                <th>Token</th><th>Name</th><th>Category</th><th class="num">Tickets</th><th class="num">Amount</th>
+                <th>Token</th><th>Name</th><th class="th-tab">Tab Team</th><th>Category</th><th class="num">Tickets</th><th class="num">Amount</th>
                 <th>Status</th><th>Time</th><th></th>
               </tr>
             </thead>
@@ -126,7 +127,7 @@
             <thead>
               <tr>
                 <th class="sel"><input id="binSelAll" type="checkbox" aria-label="Select all in recycle bin"></th>
-                <th>Token</th><th>Name</th><th>Category</th><th class="num">Tickets</th><th class="num">Amount</th>
+                <th>Token</th><th>Name</th><th class="th-tab">Tab Team</th><th>Category</th><th class="num">Tickets</th><th class="num">Amount</th>
                 <th>Deleted</th><th>Days left</th><th></th>
               </tr>
             </thead>
@@ -143,6 +144,25 @@
           <div class="inline-form">
             <input id="setEventName" type="text" maxlength="80" aria-label="Event name">
             <button id="saveEventName" type="button" class="btn primary">Save name</button>
+          </div>
+          <h2 class="sub-h">Date line</h2>
+          <p class="muted">Shown right below the event name, e.g. “26 &amp; 27 June 2027”. Leave it empty to hide the line.</p>
+          <div class="inline-form">
+            <input id="setEventDate" type="text" maxlength="60" placeholder="e.g. 26 &amp; 27 June 2027" aria-label="Event date line">
+            <button id="saveEventDate" type="button" class="btn primary">Save date</button>
+          </div>
+        </div>
+
+        <div class="setting-card">
+          <h2>Tab team field</h2>
+          <p class="muted">An extra question shown right after Name on the registration page (for example “Tab Team Name” or “Owner name”). Turn it off if it is not needed — the field disappears from the page. Registrations already made keep what people typed.</p>
+          <label class="switch" title="On = people must fill this field">
+            <input id="tabEnabled" type="checkbox" role="switch"><span class="slider"></span>
+            <span id="tabEnabledLabel" class="switch-label">On</span>
+          </label>
+          <div class="inline-form">
+            <input id="setTabLabel" type="text" maxlength="40" aria-label="Field label" placeholder="Field label, e.g. Tab Team Name">
+            <button id="saveTabLabel" type="button" class="btn primary">Save label</button>
           </div>
         </div>
 

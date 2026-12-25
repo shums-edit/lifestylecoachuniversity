@@ -60,7 +60,7 @@
         var total = 0, amount = 0;
         r.items.forEach(function (i) { total += i.qty; amount += i.qty * i.price; });
         b.set(A.regRef(String(r.tokenNum)), {
-          tokenNum: r.tokenNum, name: r.name, items: r.items, ticketCount: total, amount: amount, status: r.status,
+          tokenNum: r.tokenNum, name: r.name, tabTeam: r.tabTeam || '', items: r.items, ticketCount: total, amount: amount, status: r.status,
           createdAt: TS.fromDate(r.createdAt), deleted: r.deleted, deletedAt: r.deletedAt ? TS.fromDate(r.deletedAt) : null
         });
       });

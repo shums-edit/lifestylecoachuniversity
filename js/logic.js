@@ -43,6 +43,9 @@
     cats.sort(function (a, b) { return a.order - b.order || a.name.localeCompare(b.name); });
     return {
       eventName: S.cleanEventName(d.eventName) || 'Registration',
+      eventDate: S.cleanText(d.eventDate, 60),
+      tabTeamEnabled: d.tabTeamEnabled !== false,            // missing = on
+      tabTeamLabel: S.cleanCategoryName(d.tabTeamLabel) || 'Tab Team Name',
       registrationOpen: d.registrationOpen === true,
       categories: cats
     };
@@ -66,6 +69,7 @@
       id: String(id),
       tokenNum: tokenNum,
       name: S.cleanName(d.name) || '(no name)',
+      tabTeam: S.cleanName(d.tabTeam),
       items: items,
       ticketCount: tickets,
       amount: amount,
@@ -115,6 +119,7 @@
     if (f.tickets !== '' && f.tickets !== null && f.tickets !== undefined && t !== null) {
       if (f.exact ? r.ticketCount !== t : r.ticketCount > t) return false;
     }
+    if (f.tabTeam && r.tabTeam !== f.tabTeam) return false;
     if (f.category) {
       if (!r.items.some(function (i) { return i.name === f.category; })) return false;
     }
@@ -137,6 +142,12 @@
       c.all++; c[r.status]++;
     });
     return c;
+  }
+
+  function tabTeamNames(regs) {
+    var seen = {}, out = [];
+    regs.forEach(function (r) { if (r.tabTeam && !seen[r.tabTeam]) { seen[r.tabTeam] = 1; out.push(r.tabTeam); } });
+    return out.sort(function (a, b) { return a.localeCompare(b); });
   }
 
   function categoryNames(regs) {
@@ -164,6 +175,6 @@
     BIN_DAYS: BIN_DAYS, toDate: toDate, tokenLabel: tokenLabel,
     normalizeConfig: normalizeConfig, normalizeReg: normalizeReg, summarizeItems: summarizeItems,
     computeStats: computeStats, matches: matches, applyFilters: applyFilters, statusCounts: statusCounts,
-    sortRegs: sortRegs, categoryNames: categoryNames, daysLeft: daysLeft, expiredBin: expiredBin
+    sortRegs: sortRegs, categoryNames: categoryNames, tabTeamNames: tabTeamNames, daysLeft: daysLeft, expiredBin: expiredBin
   };
 });

@@ -8,7 +8,7 @@
   'use strict';
   var LUC = root.LUC, A = LUC.A, L = LUC.logic, S = LUC.S, el = LUC.el, ui = LUC.ui, $ = A.$;
 
-  var F = { name: '', token: '', status: 'all', tickets: '', exact: false, category: '', sort: 'desc' };
+  var F = { name: '', token: '', status: 'all', tickets: '', exact: false, category: '', tabTeam: '', sort: 'desc' };
   var selected = {};          // id → true
   var timeShown = {};         // id → true
   var shown = [];             // currently displayed (filtered) registrations
@@ -40,6 +40,19 @@
     sel.value = cur;
   }
 
+  function renderTabFilter() {
+    var sel = $('fTab'), names = L.tabTeamNames(A.regs.filter(function (r) { return !r.deleted; }));
+    var cur = F.tabTeam;
+    LUC.clear(sel);
+    sel.appendChild(el('option', { value: '', text: 'All' }));
+    names.forEach(function (n) { sel.appendChild(el('option', { value: n, text: n })); });
+    if (cur && names.indexOf(cur) === -1) { F.tabTeam = ''; cur = ''; }
+    sel.value = cur;
+    var label = A.config ? A.config.tabTeamLabel : 'Tab Team';
+    $('fTabLabel').textContent = label;
+    Array.prototype.forEach.call(document.querySelectorAll('.th-tab'), function (th) { th.textContent = label; });
+  }
+
   function renderStatusOptions() {
     var c = L.statusCounts(A.regs, F), sel = $('fStatus');
     var labels = { all: 'All (' + c.all + ')', Given: 'Given (' + c.Given + ')', Pending: 'Pending (' + c.Pending + ')' };
@@ -56,7 +69,7 @@
 
     var body = $('regBody'); LUC.clear(body);
     if (!shown.length) {
-      body.appendChild(el('tr', {}, el('td', { colspan: '9', class: 'empty', text: A.ready.regs ? 'No registrations match.' : 'Loading…' })));
+      body.appendChild(el('tr', {}, el('td', { colspan: '10', class: 'empty', text: A.ready.regs ? 'No registrations match.' : 'Loading…' })));
     }
     shown.forEach(function (r) {
       var cb = el('input', { type: 'checkbox', checked: !!selected[r.id], 'aria-label': 'Select token ' + L.tokenLabel(r.tokenNum),
@@ -72,6 +85,7 @@
         el('td', { class: 'sel' }, cb),
         el('td', { class: 'tok', text: L.tokenLabel(r.tokenNum) }),
         el('td', { class: 'nm', text: r.name }),
+        el('td', { class: 'nm', text: r.tabTeam }),
         el('td', {}, r.items.map(function (i) { return el('div', { class: 'cat-line', text: i.name + ' × ' + i.qty }); })),
         el('td', { class: 'num', text: String(r.ticketCount) }),
         el('td', { class: 'num', text: LUC.money(r.amount) }),
@@ -94,7 +108,7 @@
   }
 
   function renderAll() {
-    renderStats(); renderCategoryFilter(); renderStatusOptions(); renderTable();
+    renderStats(); renderCategoryFilter(); renderTabFilter(); renderStatusOptions(); renderTable();
   }
 
   // ---------------------------------------------------------------- actions
@@ -137,6 +151,7 @@
     on('fName', 'input', function (e) { F.name = e.target.value; renderStatusOptions(); renderTable(); });
     on('fToken', 'input', function (e) { F.token = e.target.value; renderStatusOptions(); renderTable(); });
     on('fStatus', 'change', function (e) { F.status = e.target.value; renderTable(); });
+    on('fTab', 'change', function (e) { F.tabTeam = e.target.value; renderStatusOptions(); renderTable(); });
     on('fCategory', 'change', function (e) { F.category = e.target.value; renderStatusOptions(); renderTable(); });
     on('fTickets', 'input', function (e) { F.tickets = e.target.value; renderStatusOptions(); renderTable(); });
     on('fExact', 'change', function (e) {
@@ -145,7 +160,7 @@
     });
     on('fSort', 'change', function (e) { F.sort = e.target.value === 'asc' ? 'asc' : 'desc'; renderTable(); });
     on('fReset', 'click', function () {
-      F = { name: '', token: '', status: 'all', tickets: '', exact: false, category: '', sort: 'desc' };
+      F = { name: '', token: '', status: 'all', tickets: '', exact: false, category: '', tabTeam: '', sort: 'desc' };
       $('fName').value = ''; $('fToken').value = ''; $('fTickets').value = ''; $('fExact').checked = false;
       $('fExactLabel').textContent = 'At most'; $('fSort').value = 'desc';
       renderAll();
@@ -159,6 +174,7 @@
     on('bulkPending', 'click', function () { bulkStatus('Pending'); });
     on('bulkDelete', 'click', bulkDelete);
     A.on('regs', renderAll);
+    A.on('config', renderTabFilter);
   }
 
   A.filters = F;            // exposed for tests

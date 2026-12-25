@@ -66,6 +66,14 @@
     for (var i = 0; i < nodes.length; i++) nodes[i].textContent = name;
   };
 
+  // The line under the event name (e.g. "26 & 27 June 2027"). Hidden when empty.
+  LUC.applyEventDate = function (text) {
+    var n = document.getElementById('eventDate');
+    if (!n) return;
+    n.textContent = text || '';
+    n.hidden = !text;
+  };
+
   LUC.friendlyError = function (err) {
     var c = err && err.code ? String(err.code) : '';
     if (c === 'permission-denied') return 'Not allowed. Registration may have just closed, prices may have changed, or you are not an admin.';

@@ -18,7 +18,7 @@
     var ids = {}; shown.forEach(function (r) { ids[r.id] = true; });
     Object.keys(selected).forEach(function (id) { if (!ids[id]) delete selected[id]; });
     var body = $('binBody'); LUC.clear(body);
-    if (!shown.length) body.appendChild(el('tr', {}, el('td', { colspan: '9', class: 'empty', text: 'The recycle bin is empty.' })));
+    if (!shown.length) body.appendChild(el('tr', {}, el('td', { colspan: '10', class: 'empty', text: 'The recycle bin is empty.' })));
     shown.forEach(function (r) {
       var cb = el('input', { type: 'checkbox', checked: !!selected[r.id], 'aria-label': 'Select token ' + L.tokenLabel(r.tokenNum),
         on: { change: function (e) { if (e.target.checked) selected[r.id] = true; else delete selected[r.id]; sync(); } } });
@@ -27,6 +27,7 @@
         el('td', { class: 'sel' }, cb),
         el('td', { class: 'tok', text: L.tokenLabel(r.tokenNum) }),
         el('td', { class: 'nm', text: r.name }),
+        el('td', { class: 'nm', text: r.tabTeam }),
         el('td', {}, r.items.map(function (i) { return el('div', { class: 'cat-line', text: i.name + ' × ' + i.qty }); })),
         el('td', { class: 'num', text: String(r.ticketCount) }),
         el('td', { class: 'num', text: LUC.money(r.amount) }),

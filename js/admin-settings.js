@@ -88,6 +88,10 @@
     if (!cfg) return;
     var nameInput = $('setEventName');
     if (document.activeElement !== nameInput) nameInput.value = cfg.eventName;
+    if (document.activeElement !== $('setEventDate')) $('setEventDate').value = cfg.eventDate;
+    $('tabEnabled').checked = cfg.tabTeamEnabled;
+    $('tabEnabledLabel').textContent = cfg.tabTeamEnabled ? 'On — shown on the registration page' : 'Off — hidden';
+    if (document.activeElement !== $('setTabLabel')) $('setTabLabel').value = cfg.tabTeamLabel;
     var open = cfg.registrationOpen;
     var st = $('linkState');
     st.textContent = open ? '● Registration is OPEN — people can register.' : '● Registration is CLOSED — people see the “closed” message.';
@@ -102,6 +106,24 @@
     var v = S.cleanEventName($('setEventName').value);
     if (!v) return ui.toast('Enter an event name.', 'error');
     await A.safeWrite(function () { return LUC.db.doc('public/config').update({ eventName: v }); }, 'Event name updated everywhere.');
+  }
+
+  async function saveDate() {
+    var v = S.cleanText($('setEventDate').value, 60);            // empty is allowed = hide the line
+    await A.safeWrite(function () { return LUC.db.doc('public/config').update({ eventDate: v }); },
+      v ? 'Date line updated.' : 'Date line removed.');
+  }
+
+  async function saveTabLabel() {
+    var v = S.cleanCategoryName($('setTabLabel').value);
+    if (!v) return ui.toast('Enter a label for the field.', 'error');
+    await A.safeWrite(function () { return LUC.db.doc('public/config').update({ tabTeamLabel: v }); }, 'Field label updated.');
+  }
+  async function toggleTab(e) {
+    var on = e.target.checked;
+    var ok = await A.safeWrite(function () { return LUC.db.doc('public/config').update({ tabTeamEnabled: on }); },
+      on ? 'Field is now shown on the registration page.' : 'Field is now hidden.');
+    if (!ok) renderMeta();
   }
 
   async function toggleLink() {
@@ -122,6 +144,9 @@
 
   function bind() {
     $('saveEventName').addEventListener('click', saveName);
+    $('saveEventDate').addEventListener('click', saveDate);
+    $('saveTabLabel').addEventListener('click', saveTabLabel);
+    $('tabEnabled').addEventListener('change', toggleTab);
     $('toggleLink').addEventListener('click', toggleLink);
     $('copyLink').addEventListener('click', copyLink);
     $('addCat').addEventListener('click', function () {

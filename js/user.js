@@ -16,7 +16,7 @@
   var config = null;            // normalised settings, or null if not loaded / not found
   var phase = 'loading';        // loading | error | unavailable | closed | form | confirm
   var submitting = false;
-  var form = { name: '', rows: [{ catId: '', qty: '1' }], error: '' };
+  var form = { name: '', tabTeam: '', rows: [{ catId: '', qty: '1' }], error: '' };
   var confirmation = null;
   var totalNode = null, errNode = null, submitBtn = null;
   var lastSig = '';
@@ -86,6 +86,12 @@
       on: { input: function (e) { form.name = e.target.value; setError(''); } }
     });
 
+    var tabField = !config.tabTeamEnabled ? null : el('label', { class: 'field', for: 'fTab' },
+      el('span', { text: config.tabTeamLabel }),
+      el('input', { type: 'text', id: 'fTab', name: 'tabTeam', maxlength: '80', autocomplete: 'off', required: true,
+        placeholder: 'Type the name', value: form.tabTeam,
+        on: { input: function (e) { form.tabTeam = e.target.value; setError(''); } } }));
+
     var rowsHost = el('div', { class: 'rows' });
     form.rows.forEach(function (row, idx) {
       var sel = el('select', {
@@ -124,6 +130,7 @@
 
     var f = el('form', { novalidate: true, autocomplete: 'on', on: { submit: onSubmit } },
       el('label', { class: 'field', for: 'fName' }, el('span', { text: 'Name' }), nameInput),
+      tabField,
       rowsHost,
       canAdd ? el('button', { type: 'button', class: 'btn ghost add', id: 'addRow', text: '+ Add another category', on: { click: function () { form.rows.push({ catId: '', qty: '1' }); show(); } } }) : null,
       el('div', { class: 'total-box' }, el('span', { text: 'Total' }), totalNode),
@@ -141,7 +148,11 @@
       el('div', { class: 'token', id: 'tokenText', text: L.tokenLabel(c.tokenNum) }),
       el('dl', { class: 'details' },
         el('dt', { text: 'Name' }), el('dd', { text: c.name }),
+        c.tabTeam ? el('dt', { text: c.tabLabel || 'Tab Team' }) : null,
+        c.tabTeam ? el('dd', { text: c.tabTeam }) : null,
         el('dt', { text: 'Event' }), el('dd', { 'data-event-name': true, text: config ? config.eventName : '' }),
+        config && config.eventDate ? el('dt', { text: 'Date' }) : null,
+        config && config.eventDate ? el('dd', { text: config.eventDate }) : null,
         el('dt', { text: 'Tickets' }),
         el('dd', {}, c.items.map(function (i) {
           return el('div', { text: i.name + ' × ' + i.qty + '  (' + LUC.money(i.price) + ' each)' });
@@ -175,7 +186,7 @@
   function newRegistration() {
     try { root.sessionStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
     confirmation = null;
-    form = { name: '', rows: [{ catId: '', qty: '1' }], error: '' };
+    form = { name: '', tabTeam: '', rows: [{ catId: '', qty: '1' }], error: '' };
     phase = decidePhase();
     show();
   }
@@ -206,7 +217,7 @@
           var next = cur + 1;
           tx.update(cRef, { value: next });
           tx.set(db.doc('registrations/' + next), {
-            tokenNum: next, name: p.name, items: p.items, ticketCount: p.tickets, amount: p.amount,
+            tokenNum: next, name: p.name, tabTeam: p.tabTeam, items: p.items, ticketCount: p.tickets, amount: p.amount,
             status: 'Pending', createdAt: FV.serverTimestamp(), deleted: false, deletedAt: null
           });
           return next;
@@ -231,6 +242,11 @@
 
     var name = S.cleanName(form.name);
     if (name.length < 2) return setError('Please enter your name.');
+    var tabTeam = '';
+    if (config.tabTeamEnabled) {
+      tabTeam = S.cleanName(form.tabTeam);
+      if (tabTeam.length < 1) return setError('Please enter: ' + config.tabTeamLabel + '.');
+    }
     var items = [], seen = {};
     for (var i = 0; i < form.rows.length; i++) {
       var r = form.rows[i], c = catById(r.catId);
@@ -247,8 +263,8 @@
     submitting = true;
     if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Submitting…'; }
     try {
-      var tokenNum = await takeToken({ name: name, items: items, tickets: tickets, amount: amount });
-      confirmation = { tokenNum: tokenNum, name: name, items: items, tickets: tickets, amount: amount };
+      var tokenNum = await takeToken({ name: name, tabTeam: tabTeam, items: items, tickets: tickets, amount: amount });
+      confirmation = { tokenNum: tokenNum, name: name, tabTeam: tabTeam, tabLabel: config.tabTeamLabel, items: items, tickets: tickets, amount: amount };
       try { root.sessionStorage.setItem(STORE_KEY, JSON.stringify(confirmation)); } catch (err) { /* ignore */ }
       submitting = false;
       phase = 'confirm';
@@ -276,7 +292,7 @@
       });
       if (items.some(function (i) { return !i.name || i.price === null || i.qty === null; })) return null;
       var t = 0, a = 0; items.forEach(function (i) { t += i.qty; a += i.qty * i.price; });
-      return { tokenNum: tokenNum, name: S.cleanName(d.name), items: items, tickets: t, amount: a };
+      return { tokenNum: tokenNum, name: S.cleanName(d.name), tabTeam: S.cleanName(d.tabTeam), tabLabel: S.cleanCategoryName(d.tabLabel), items: items, tickets: t, amount: a };
     } catch (e) { return null; }
   }
 
@@ -294,12 +310,13 @@
     LUC.db.doc('public/config').onSnapshot(function (snap) {
       config = snap.exists ? L.normalizeConfig(snap.data()) : null;
       LUC.applyEventName(config ? config.eventName : 'Registration');
+      LUC.applyEventDate(config ? config.eventDate : '');
       if (phase === 'confirm') return;                        // never disturb a confirmation screen
       if (confirmation && config) { phase = 'confirm'; show(); return; }
       var next = decidePhase();
       // re-render only when something the form depends on actually changed,
       // so typing is never interrupted by unrelated live updates
-      var sig = config ? JSON.stringify([config.categories, config.registrationOpen]) : 'none';
+      var sig = config ? JSON.stringify([config.categories, config.registrationOpen, config.tabTeamEnabled, config.tabTeamLabel]) : 'none';
       if (next === phase && sig === lastSig) return;
       lastSig = sig;
       phase = next;
