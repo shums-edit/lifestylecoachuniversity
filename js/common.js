@@ -38,6 +38,38 @@
 
   LUC.clear = function (node) { while (node.firstChild) node.removeChild(node.firstChild); };
 
+  // Keyed table update: rows whose signature did not change are KEPT (same DOM node), only
+  // changed/new rows are built, stale rows removed, order fixed in place. Nothing is cleared,
+  // so the page never jumps. If the page is scrolled down, the first visible row is pinned
+  // so rows added/removed above it do not move what the person is looking at.
+  LUC.syncRows = function (body, items, keyFn, sigFn, buildFn, emptyRow) {
+    var old = body._rows || {}, next = {}, order = [], win = root, y = win.pageYOffset || 0;
+    var anchor = null, anchorTop = 0, kids = body.children, i, k, r;
+    if (y > 0) {
+      for (i = 0; i < kids.length; i++) {
+        r = kids[i].getBoundingClientRect();
+        if (r.bottom > 0) { anchor = kids[i]; anchorTop = r.top; break; }
+      }
+    }
+    items.forEach(function (it) {
+      k = keyFn(it); var sig = sigFn(it), e = old[k], tr;
+      if (e && e.sig === sig) tr = e.tr; else tr = buildFn(it);
+      next[k] = { sig: sig, tr: tr }; order.push(tr);
+    });
+    if (!order.length && emptyRow) order.push(emptyRow);
+    var keep = new Set(order);
+    Array.prototype.slice.call(body.children).forEach(function (c) { if (!keep.has(c)) body.removeChild(c); });
+    var cursor = body.firstChild;
+    order.forEach(function (tr) {
+      if (tr === cursor) cursor = cursor.nextSibling; else body.insertBefore(tr, cursor);
+    });
+    body._rows = next;
+    if (anchor && anchor.parentNode === body && win.scrollBy) {
+      var d = anchor.getBoundingClientRect().top - anchorTop;
+      if (d) win.scrollBy(0, d);
+    }
+  };
+
   // ---- firebase -----------------------------------------------------------
   LUC.initFirebase = function (needAuth) {
     var cfg = root.LUC_FIREBASE_CONFIG;

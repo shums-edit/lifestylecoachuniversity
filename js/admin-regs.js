@@ -12,6 +12,10 @@
   var selected = {};          // id → true
   var timeShown = {};         // id → true
   var shown = [];             // currently displayed (filtered) registrations
+  var lastId = null;          // last row whose status was clicked (highlighted)
+  var busy = {};              // id → true while a status write is in flight
+  var known = null;           // ids already seen (to count newly arrived registrations)
+  var newCount = 0;
 
   function srv() { return root.firebase.firestore.FieldValue.serverTimestamp(); }
 
@@ -61,39 +65,42 @@
   }
 
   // ---------------------------------------------------------------- table
+  function buildRow(r) {
+    var cb = el('input', { type: 'checkbox', checked: !!selected[r.id], 'aria-label': 'Select token ' + L.tokenLabel(r.tokenNum),
+      on: { change: function (e) { if (e.target.checked) selected[r.id] = true; else delete selected[r.id]; syncBulk(); } } });
+    var statusBtn = el('button', { type: 'button', class: 'pill ' + (r.status === 'Given' ? 'given' : 'pending'),
+      title: 'Click to change', text: r.status, disabled: !!busy[r.id],
+      on: { click: function () { toggleStatus(r); } } });
+    var timeCell = timeShown[r.id]
+      ? el('span', { class: 'time-text', text: LUC.dateTime(r.createdAt) })
+      : el('button', { type: 'button', class: 'btn ghost small', text: 'Time',
+          on: { click: function () { timeShown[r.id] = true; renderTable(); } } });
+    return el('tr', { class: lastId === r.id ? 'last-clicked' : '' },
+      el('td', { class: 'sel' }, cb),
+      el('td', { class: 'tok', text: L.tokenLabel(r.tokenNum) }),
+      el('td', { class: 'nm', text: r.name }),
+      el('td', { class: 'nm', text: r.tabTeam }),
+      el('td', {}, r.items.map(function (i) { return el('div', { class: 'cat-line', text: i.name + ' × ' + i.qty }); })),
+      el('td', { class: 'num', text: String(r.ticketCount) }),
+      el('td', { class: 'num', text: LUC.money(r.amount) }),
+      el('td', {}, statusBtn),
+      el('td', {}, timeCell),
+      el('td', {}, el('button', { type: 'button', class: 'btn ghost small', text: 'Delete', 'aria-label': 'Delete token ' + L.tokenLabel(r.tokenNum),
+        on: { click: function () { deleteOne(r); } } })));
+  }
+
   function renderTable() {
     shown = L.applyFilters(A.regs, F);
     // drop selections that no longer exist / are hidden
     var ids = {}; shown.forEach(function (r) { ids[r.id] = true; });
     Object.keys(selected).forEach(function (id) { if (!ids[id]) delete selected[id]; });
 
-    var body = $('regBody'); LUC.clear(body);
-    if (!shown.length) {
-      body.appendChild(el('tr', {}, el('td', { colspan: '10', class: 'empty', text: A.ready.regs ? 'No registrations match.' : 'Loading…' })));
-    }
-    shown.forEach(function (r) {
-      var cb = el('input', { type: 'checkbox', checked: !!selected[r.id], 'aria-label': 'Select token ' + L.tokenLabel(r.tokenNum),
-        on: { change: function (e) { if (e.target.checked) selected[r.id] = true; else delete selected[r.id]; syncBulk(); } } });
-      var statusBtn = el('button', { type: 'button', class: 'pill ' + (r.status === 'Given' ? 'given' : 'pending'),
-        title: 'Click to change', text: r.status,
-        on: { click: function () { toggleStatus(r, statusBtn); } } });
-      var timeCell = timeShown[r.id]
-        ? el('span', { class: 'time-text', text: LUC.dateTime(r.createdAt) })
-        : el('button', { type: 'button', class: 'btn ghost small', text: 'Time',
-            on: { click: function () { timeShown[r.id] = true; renderTable(); } } });
-      body.appendChild(el('tr', {},
-        el('td', { class: 'sel' }, cb),
-        el('td', { class: 'tok', text: L.tokenLabel(r.tokenNum) }),
-        el('td', { class: 'nm', text: r.name }),
-        el('td', { class: 'nm', text: r.tabTeam }),
-        el('td', {}, r.items.map(function (i) { return el('div', { class: 'cat-line', text: i.name + ' × ' + i.qty }); })),
-        el('td', { class: 'num', text: String(r.ticketCount) }),
-        el('td', { class: 'num', text: LUC.money(r.amount) }),
-        el('td', {}, statusBtn),
-        el('td', {}, timeCell),
-        el('td', {}, el('button', { type: 'button', class: 'btn ghost small', text: 'Delete', 'aria-label': 'Delete token ' + L.tokenLabel(r.tokenNum),
-          on: { click: function () { deleteOne(r); } } }))));
-    });
+    var body = $('regBody');
+    var emptyRow = shown.length ? null : el('tr', {}, el('td', { colspan: '10', class: 'empty', text: A.ready.regs ? 'No registrations match.' : 'Loading…' }));
+    LUC.syncRows(body, shown, function (r) { return r.id; }, function (r) {
+      return JSON.stringify([r.tokenNum, r.name, r.tabTeam, r.items, r.ticketCount, r.amount, r.status,
+        !!selected[r.id], !!timeShown[r.id], timeShown[r.id] ? LUC.dateTime(r.createdAt) : '', lastId === r.id, !!busy[r.id]]);
+    }, buildRow, emptyRow);
     $('resultLine').textContent = A.ready.regs ? ('Showing ' + shown.length + ' of ' + L.computeStats(A.regs).count + ' registrations') : '';
     syncBulk();
   }
@@ -108,15 +115,35 @@
   }
 
   function renderAll() {
+    A.regs.forEach(function (r) { if (busy[r.id] && r.status === busy[r.id]) delete busy[r.id]; });   // live update confirmed the change
+    trackNew();
     renderStats(); renderCategoryFilter(); renderTabFilter(); renderStatusOptions(); renderTable();
   }
 
+  // "N new registrations" note: only when the person has scrolled down and new tokens arrive.
+  function trackNew() {
+    if (!A.ready.regs) return;
+    var live = A.regs.filter(function (r) { return !r.deleted; });
+    if (known) {
+      var fresh = live.filter(function (r) { return !known[r.id]; }).length;
+      if (fresh && (root.pageYOffset || 0) > 120) { newCount += fresh; showNew(); }
+    }
+    known = {}; live.forEach(function (r) { known[r.id] = true; });
+  }
+  function showNew() {
+    var b = $('newNote'); if (!b) return;
+    b.textContent = newCount + ' new registration' + (newCount === 1 ? '' : 's') + ' — tap to see';
+    b.hidden = newCount === 0;
+  }
+  function clearNew() { newCount = 0; showNew(); }
+
   // ---------------------------------------------------------------- actions
-  async function toggleStatus(r, btn) {
-    btn.disabled = true;
+  async function toggleStatus(r) {
+    if (busy[r.id]) return;
     var next = r.status === 'Given' ? 'Pending' : 'Given';
-    var ok = await A.safeWrite(function () { return A.regRef(r.id).update({ status: next }); });
-    if (!ok) btn.disabled = false;
+    busy[r.id] = next; lastId = r.id; renderTable();
+    try { await A.safeWrite(function () { return A.regRef(r.id).update({ status: next }); }); }
+    finally { delete busy[r.id]; renderTable(); }
   }
 
   async function deleteOne(r) {
@@ -173,6 +200,8 @@
     on('bulkGiven', 'click', function () { bulkStatus('Given'); });
     on('bulkPending', 'click', function () { bulkStatus('Pending'); });
     on('bulkDelete', 'click', bulkDelete);
+    on('newNote', 'click', function () { clearNew(); root.scrollTo(0, 0); });
+    root.addEventListener('scroll', function () { if (newCount && (root.pageYOffset || 0) < 120) clearNew(); }, { passive: true });
     A.on('regs', renderAll);
     A.on('config', renderTabFilter);
   }

@@ -13,30 +13,35 @@
       .sort(function (a, b) { return (b.deletedAt ? b.deletedAt.getTime() : 0) - (a.deletedAt ? a.deletedAt.getTime() : 0); });
   }
 
+  function buildRow(r) {
+    var cb = el('input', { type: 'checkbox', checked: !!selected[r.id], 'aria-label': 'Select token ' + L.tokenLabel(r.tokenNum),
+      on: { change: function (e) { if (e.target.checked) selected[r.id] = true; else delete selected[r.id]; sync(); } } });
+    var left = L.daysLeft(r.deletedAt);
+    return el('tr', {},
+      el('td', { class: 'sel' }, cb),
+      el('td', { class: 'tok', text: L.tokenLabel(r.tokenNum) }),
+      el('td', { class: 'nm', text: r.name }),
+      el('td', { class: 'nm', text: r.tabTeam }),
+      el('td', {}, r.items.map(function (i) { return el('div', { class: 'cat-line', text: i.name + ' × ' + i.qty }); })),
+      el('td', { class: 'num', text: String(r.ticketCount) }),
+      el('td', { class: 'num', text: LUC.money(r.amount) }),
+      el('td', { text: LUC.dateTime(r.deletedAt) }),
+      el('td', { text: left + (left === 1 ? ' day' : ' days') }),
+      el('td', { class: 'row-actions' },
+        el('button', { type: 'button', class: 'btn ghost small', text: 'Restore', on: { click: function () { restore([r]); } } }),
+        el('button', { type: 'button', class: 'btn danger small', text: 'Delete forever', on: { click: function () { forever([r], false); } } })));
+  }
+
   function render() {
     shown = binList();
     var ids = {}; shown.forEach(function (r) { ids[r.id] = true; });
     Object.keys(selected).forEach(function (id) { if (!ids[id]) delete selected[id]; });
-    var body = $('binBody'); LUC.clear(body);
-    if (!shown.length) body.appendChild(el('tr', {}, el('td', { colspan: '10', class: 'empty', text: 'The recycle bin is empty.' })));
-    shown.forEach(function (r) {
-      var cb = el('input', { type: 'checkbox', checked: !!selected[r.id], 'aria-label': 'Select token ' + L.tokenLabel(r.tokenNum),
-        on: { change: function (e) { if (e.target.checked) selected[r.id] = true; else delete selected[r.id]; sync(); } } });
-      var left = L.daysLeft(r.deletedAt);
-      body.appendChild(el('tr', {},
-        el('td', { class: 'sel' }, cb),
-        el('td', { class: 'tok', text: L.tokenLabel(r.tokenNum) }),
-        el('td', { class: 'nm', text: r.name }),
-        el('td', { class: 'nm', text: r.tabTeam }),
-        el('td', {}, r.items.map(function (i) { return el('div', { class: 'cat-line', text: i.name + ' × ' + i.qty }); })),
-        el('td', { class: 'num', text: String(r.ticketCount) }),
-        el('td', { class: 'num', text: LUC.money(r.amount) }),
-        el('td', { text: LUC.dateTime(r.deletedAt) }),
-        el('td', { text: left + (left === 1 ? ' day' : ' days') }),
-        el('td', { class: 'row-actions' },
-          el('button', { type: 'button', class: 'btn ghost small', text: 'Restore', on: { click: function () { restore([r]); } } }),
-          el('button', { type: 'button', class: 'btn danger small', text: 'Delete forever', on: { click: function () { forever([r], false); } } }))));
-    });
+    var body = $('binBody');
+    var emptyRow = shown.length ? null : el('tr', {}, el('td', { colspan: '10', class: 'empty', text: 'The recycle bin is empty.' }));
+    LUC.syncRows(body, shown, function (r) { return r.id; }, function (r) {
+      return JSON.stringify([r.tokenNum, r.name, r.tabTeam, r.items, r.ticketCount, r.amount, !!selected[r.id],
+        r.deletedAt ? r.deletedAt.getTime() : 0, L.daysLeft(r.deletedAt)]);
+    }, buildRow, emptyRow);
     sync();
   }
 
