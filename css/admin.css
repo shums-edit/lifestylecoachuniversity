@@ -101,3 +101,10 @@ table.data tbody tr.last-clicked, table.data tbody tr.last-clicked:hover { backg
   padding: .55rem 1.1rem; background: var(--green-900); color: #fff; font: inherit; font-weight: 700; font-size: .9rem;
   box-shadow: 0 6px 18px rgba(0,0,0,.25); cursor: pointer; }
 .new-note[hidden] { display: none; }
+
+/* forgot password */
+.forgot-row { text-align: center; margin: .9rem 0 0; }
+.link-btn.neutral { color: var(--green-700); }
+.link-btn:disabled { opacity: .6; cursor: default; text-decoration: none; }
+.form-ok { color: var(--green-900); background: var(--green-50); border: 1px solid var(--green-100); border-radius: 10px; padding: .6rem .8rem; font-weight: 600; margin: .25rem 0 .75rem; }
+.form-ok[hidden] { display: none; }

@@ -61,6 +61,39 @@
   }
 
   // ------------------------------------------------------------------ auth
+  // "Forgot password?": Firebase emails a reset link. The answer is always the same message,
+  // so this screen can never be used to find out which emails are admins.
+  var resetBusy = false;
+  async function forgotPassword() {
+    if (resetBusy) return;
+    var email = String($('loginEmail').value || '').trim();
+    $('loginError').textContent = ''; $('loginInfo').hidden = true;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      $('loginError').textContent = 'Type your email in the Email box above first, then tap "Forgot password?" again.';
+      $('loginEmail').focus(); return;
+    }
+    resetBusy = true; var btn = $('forgotBtn'); btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      await LUC.auth.sendPasswordResetEmail(email);
+      $('loginInfo').textContent = 'If this email has an admin account, a password reset link has been sent to it. Check your inbox (and the Spam folder), open the link, choose a new password, then sign in here.';
+      $('loginInfo').hidden = false;
+    } catch (err) {
+      var c = err && err.code ? String(err.code) : '';
+      if (c === 'auth/user-not-found' || c === 'auth/invalid-email') {       // same answer on purpose
+        $('loginInfo').textContent = 'If this email has an admin account, a password reset link has been sent to it. Check your inbox (and the Spam folder), open the link, choose a new password, then sign in here.';
+        $('loginInfo').hidden = false;
+      } else {
+        if (root.console) root.console.error(err);
+        $('loginError').textContent = LUC.friendlyError(err);
+      }
+    }
+    var left = 60;                                                           // 60-second wait between sends
+    (function tick() {
+      if (left <= 0) { resetBusy = false; btn.disabled = false; btn.textContent = 'Forgot password?'; return; }
+      btn.textContent = 'Send again in ' + left + 's'; left--; setTimeout(tick, 1000);
+    })();
+  }
+
   function bindLogin() {
     $('loginForm').addEventListener('submit', async function (e) {
       e.preventDefault();
@@ -68,7 +101,7 @@
       var pw = String($('loginPassword').value || '');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !pw) { $('loginError').textContent = 'Enter your email and password.'; return; }
       loginNotice = '';
-      $('loginError').textContent = '';
+      $('loginError').textContent = ''; $('loginInfo').hidden = true;
       $('loginBtn').disabled = true; $('loginBtn').textContent = 'Signing in…';
       try { await LUC.auth.signInWithEmailAndPassword(email, pw); }
       catch (err) {
@@ -76,6 +109,7 @@
         showLogin(LUC.friendlyError(err));
       }
     });
+    $('forgotBtn').addEventListener('click', forgotPassword);
     $('pwToggle').addEventListener('click', function () {
       var pw = $('loginPassword'), show = pw.type === 'password';
       pw.type = show ? 'text' : 'password';
